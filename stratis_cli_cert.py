@@ -41,6 +41,12 @@ from testlib.utils import (
 )
 
 _STRATIS_CLI = os.getenv("STRATIS_CLI", "/usr/bin/stratis")
+_ALLOW_STRATISD_MINIMUM_VERSION = (
+    os.getenv("ALLOW_STRATISD_MINIMUM_VERSION") is not None
+)
+_STRATIS = [_STRATIS_CLI] + (
+    ["--allow-stratisd-minimum-version"] if _ALLOW_STRATISD_MINIMUM_VERSION else []
+)
 _ROOT = 0
 _NON_ROOT = 1
 
@@ -80,7 +86,7 @@ def make_test_pool(pool_disks, key_desc=None):
     """
     pool_name = p_n()
 
-    args = [_STRATIS_CLI, "pool", "create"]
+    args = _STRATIS + ["pool", "create"]
     if key_desc is not None:
         args += ["--key-desc", key_desc]
     args += [pool_name] + pool_disks
@@ -99,7 +105,7 @@ def make_test_filesystem(pool_name):
     """
     filesystem_name = fs_n()
     (return_code, _, stderr) = exec_test_command(
-        [_STRATIS_CLI, "filesystem", "create", pool_name, filesystem_name]
+        _STRATIS + ["filesystem", "create", pool_name, filesystem_name]
     )
 
     _raise_error_exception(return_code, stderr)
@@ -221,34 +227,32 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         Test getting the daemon version.
         """
-        self._unittest_command([_STRATIS_CLI, "daemon", "version"], 0, True, False)
+        self._unittest_command(_STRATIS + ["daemon", "version"], 0, True, False)
 
     def test_stratisd_version_permissions(self):
         """
         Test that getting the daemon version succeeds with dropped permissions.
         """
-        self._test_permissions([_STRATIS_CLI, "daemon", "version"], False, False)
+        self._test_permissions(_STRATIS + ["daemon", "version"], False, False)
 
     def test_stopped_pools_report(self):
         """
         Test getting the stopped_pools report.
         """
-        self._unittest_command(
-            [_STRATIS_CLI, "report", "stopped_pools"], 0, True, False
-        )
+        self._unittest_command(_STRATIS + ["report", "stopped_pools"], 0, True, False)
 
     def test_stopped_pools_report_permissions(self):
         """
         Test getting the stopped_pools report succeeds with dropped permissions.
         """
-        self._test_permissions([_STRATIS_CLI, "report", "stopped_pools"], False, False)
+        self._test_permissions(_STRATIS + ["report", "stopped_pools"], False, False)
 
     def test_engine_state_report(self):
         """
         Test getting the engine_state_report.
         """
         self._unittest_command(
-            [_STRATIS_CLI, "report", "engine_state_report"], 0, True, False
+            _STRATIS + ["report", "engine_state_report"], 0, True, False
         )
 
     def test_engine_state_report_permissions(self):
@@ -256,32 +260,32 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test getting the engine_state_report succeeds with dropped permissions.
         """
         self._test_permissions(
-            [_STRATIS_CLI, "report", "engine_state_report"], False, False
+            _STRATIS + ["report", "engine_state_report"], False, False
         )
 
     def test_engine_state_report_default(self):
         """
         Test getting the engine_state_report when a report name is not provided.
         """
-        self._unittest_command([_STRATIS_CLI, "report"], 0, True, False)
+        self._unittest_command(_STRATIS + ["report"], 0, True, False)
 
     def test_invalid_report(self):
         """
         Test getting an invalid report.
         """
-        self._unittest_command([_STRATIS_CLI, "report", "invalid_name"], 2, False, True)
+        self._unittest_command(_STRATIS + ["report", "invalid_name"], 2, False, True)
 
     def test_pool_list_empty(self):
         """
         Test listing a non-existent pool.
         """
-        self._unittest_command([_STRATIS_CLI, "pool", "list"], 0, True, False)
+        self._unittest_command(_STRATIS + ["pool", "list"], 0, True, False)
 
     def test_filesystem_list_empty(self):
         """
         Test listing an non-existent filesystem.
         """
-        self._unittest_command([_STRATIS_CLI, "filesystem", "list"], 0, True, False)
+        self._unittest_command(_STRATIS + ["filesystem", "list"], 0, True, False)
 
     def test_key_set_unset(self):
         """
@@ -289,15 +293,13 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         with RandomKeyTmpFile() as fname:
             self._unittest_command(
-                [_STRATIS_CLI, "key", "set", "testkey1", "--keyfile-path", fname],
+                _STRATIS + ["key", "set", "testkey1", "--keyfile-path", fname],
                 0,
                 True,
                 True,
             )
 
-        self._unittest_command(
-            [_STRATIS_CLI, "key", "unset", "testkey1"], 0, True, True
-        )
+        self._unittest_command(_STRATIS + ["key", "unset", "testkey1"], 0, True, True)
 
     def test_key_set_reset_unset(self):
         """
@@ -305,14 +307,14 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         with RandomKeyTmpFile() as first_fname, RandomKeyTmpFile() as second_fname:
             self._unittest_command(
-                [_STRATIS_CLI, "key", "set", "testkey2", "--keyfile-path", first_fname],
+                _STRATIS + ["key", "set", "testkey2", "--keyfile-path", first_fname],
                 0,
                 True,
                 True,
             )
             self._unittest_command(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "key",
                     "reset",
                     "testkey2",
@@ -324,9 +326,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
                 True,
             )
 
-        self._unittest_command(
-            [_STRATIS_CLI, "key", "unset", "testkey2"], 0, True, True
-        )
+        self._unittest_command(_STRATIS + ["key", "unset", "testkey2"], 0, True, True)
 
     def test_key_set_reset_unset_permissions(self):
         """
@@ -334,13 +334,13 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         with RandomKeyTmpFile() as first_fname, RandomKeyTmpFile() as second_fname:
             self._test_permissions(
-                [_STRATIS_CLI, "key", "set", "testkey2", "--keyfile-path", first_fname],
+                _STRATIS + ["key", "set", "testkey2", "--keyfile-path", first_fname],
                 True,
                 True,
             )
             self._test_permissions(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "key",
                     "reset",
                     "testkey2",
@@ -351,7 +351,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
                 True,
             )
 
-        self._test_permissions([_STRATIS_CLI, "key", "unset", "testkey2"], True, True)
+        self._test_permissions(_STRATIS + ["key", "unset", "testkey2"], True, True)
 
     @skip(_skip_condition(1))
     def test_debug_uevent(self):
@@ -359,7 +359,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test sending a debug uevent.
         """
         self._unittest_command(
-            [_STRATIS_CLI, "debug", "uevent", StratisCliCertify.DISKS[0]],
+            _STRATIS + ["debug", "uevent", StratisCliCertify.DISKS[0]],
             0,
             True,
             True,
@@ -372,7 +372,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = p_n()
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "create", pool_name, StratisCliCertify.DISKS[0]],
+            _STRATIS + ["pool", "create", pool_name, StratisCliCertify.DISKS[0]],
             0,
             True,
             True,
@@ -385,7 +385,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = p_n()
         self._test_permissions(
-            [_STRATIS_CLI, "pool", "create", pool_name, StratisCliCertify.DISKS[0]],
+            _STRATIS + ["pool", "create", pool_name, StratisCliCertify.DISKS[0]],
             True,
             True,
         )
@@ -398,8 +398,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         with KernelKey("test-password") as key_desc:
             pool_name = p_n()
             self._unittest_command(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "pool",
                     "create",
                     "--key-desc",
@@ -420,8 +420,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         with KernelKey("test-password") as key_desc:
             pool_name = p_n()
             self._unittest_command(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "pool",
                     "create",
                     "--key-desc",
@@ -435,8 +435,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             )
             with KernelKey("new-password") as new_desc:
                 self._unittest_command(
-                    [
-                        _STRATIS_CLI,
+                    _STRATIS
+                    + [
                         "pool",
                         "bind",
                         "keyring",
@@ -456,8 +456,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         with KernelKey("test-password") as key_desc:
             pool_name = p_n()
             self._unittest_command(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "pool",
                     "create",
                     "--key-desc",
@@ -471,8 +471,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             )
             with KernelKey("new-password") as new_desc:
                 self._unittest_command(
-                    [
-                        _STRATIS_CLI,
+                    _STRATIS
+                    + [
                         "pool",
                         "rebind",
                         "keyring",
@@ -492,8 +492,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         with KernelKey("test-password") as key_desc:
             pool_name = p_n()
             self._unittest_command(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "pool",
                     "create",
                     "--key-desc",
@@ -507,8 +507,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             )
             with KernelKey("new-password") as new_desc:
                 self._unittest_command(
-                    [
-                        _STRATIS_CLI,
+                    _STRATIS
+                    + [
                         "pool",
                         "bind",
                         "keyring",
@@ -520,8 +520,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
                     True,
                 )
                 self._unittest_command(
-                    [
-                        _STRATIS_CLI,
+                    _STRATIS
+                    + [
                         "pool",
                         "unbind",
                         "keyring",
@@ -541,8 +541,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         with KernelKey("test-password") as key_desc:
             pool_name = make_test_pool(StratisCliCertify.DISKS[0:2], key_desc)
             self._unittest_command(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "pool",
                     "init-cache",
                     pool_name,
@@ -560,8 +560,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = p_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "create",
                 pool_name,
@@ -580,8 +580,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = p_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "create",
                 pool_name,
@@ -600,8 +600,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = p_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "create",
                 pool_name,
@@ -620,8 +620,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = p_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "create",
                 pool_name,
@@ -639,7 +639,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test listing an existent pool.
         """
         make_test_pool(StratisCliCertify.DISKS[0:1])
-        self._unittest_command([_STRATIS_CLI, "pool", "list"], 0, True, False)
+        self._unittest_command(_STRATIS + ["pool", "list"], 0, True, False)
 
     @skip(_skip_condition(1))
     def test_pool_list_not_empty_permissions(self):
@@ -647,7 +647,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test listing an existent pool succeeds with dropped permissions.
         """
         make_test_pool(StratisCliCertify.DISKS[0:1])
-        self._test_permissions([_STRATIS_CLI, "pool", "list"], False, False)
+        self._test_permissions(_STRATIS + ["pool", "list"], False, False)
 
     @skip(_skip_condition(1))
     def test_pool_debug_get_metadata(self):
@@ -656,7 +656,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "debug", "get-metadata", f"--name={pool_name}"],
+            _STRATIS + ["pool", "debug", "get-metadata", f"--name={pool_name}"],
             0,
             True,
             False,
@@ -669,8 +669,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "debug",
                 "get-metadata",
@@ -686,13 +686,13 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         Test listing a blockdev.
         """
-        self._unittest_command([_STRATIS_CLI, "blockdev", "list"], 0, True, False)
+        self._unittest_command(_STRATIS + ["blockdev", "list"], 0, True, False)
 
     def test_blockdev_list_permissions(self):
         """
         Test listing a blockdev succeeds with dropped permissions.
         """
-        self._test_permissions([_STRATIS_CLI, "blockdev", "list"], False, False)
+        self._test_permissions(_STRATIS + ["blockdev", "list"], False, False)
 
     @skip(_skip_condition(2))
     def test_pool_create_same_name(self):
@@ -700,8 +700,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test creating a pool that already exists.
         """
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "create",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -718,8 +718,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test initializing the cache for a pool.
         """
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "init-cache",
                 make_test_pool(StratisCliCertify.DISKS[0:2]),
@@ -736,8 +736,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test initializing the cache for a pool fails with dropped permissions.
         """
         self._test_permissions(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "init-cache",
                 make_test_pool(StratisCliCertify.DISKS[0:2]),
@@ -756,8 +756,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "init-cache",
                 pool_name,
@@ -769,8 +769,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "add-data",
                 pool_name,
@@ -791,8 +791,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = fs_n()
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 pool_name,
@@ -804,8 +804,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "add-data",
                 pool_name,
@@ -817,8 +817,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "init-cache",
                 pool_name,
@@ -838,8 +838,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 pool_name,
@@ -851,8 +851,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "add-data",
                 pool_name,
@@ -864,8 +864,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "init-cache",
                 pool_name,
@@ -877,8 +877,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 pool_name,
@@ -890,7 +890,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "remove-cache", f"--name={pool_name}"],
+            _STRATIS + ["pool", "remove-cache", f"--name={pool_name}"],
             0,
             True,
             True,
@@ -903,7 +903,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "stop", f"--name={pool_name}"],
+            _STRATIS + ["pool", "stop", f"--name={pool_name}"],
             0,
             True,
             True,
@@ -917,8 +917,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "stop",
                 f"--name={pool_name}",
@@ -929,8 +929,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         )
 
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "start",
                 "--name",
@@ -947,8 +947,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test destroying a pool.
         """
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "destroy",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -964,8 +964,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         Test destroying a pool fails with dropped permissions.
         """
         self._test_permissions(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "destroy",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -981,8 +981,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         filesystem_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -1000,8 +1000,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         filesystem_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -1020,8 +1020,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         filesystem_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -1040,8 +1040,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         filesystem_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -1061,8 +1061,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         filesystem_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -1083,8 +1083,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "set-size-limit",
                 pool_name,
@@ -1104,8 +1104,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "set-size-limit",
                 pool_name,
@@ -1117,8 +1117,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             True,
         )
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "unset-size-limit",
                 pool_name,
@@ -1137,8 +1137,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "set-size-limit",
                 pool_name,
@@ -1157,8 +1157,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         filesystem_name = fs_n()
         self._test_permissions(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "create",
                 make_test_pool(StratisCliCertify.DISKS[0:1]),
@@ -1175,7 +1175,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "add-data", pool_name, StratisCliCertify.DISKS[1]],
+            _STRATIS + ["pool", "add-data", pool_name, StratisCliCertify.DISKS[1]],
             0,
             True,
             True,
@@ -1189,8 +1189,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         with KernelKey("test-password") as key_desc:
             pool_name = make_test_pool(StratisCliCertify.DISKS[0:1], key_desc)
             self._unittest_command(
-                [
-                    _STRATIS_CLI,
+                _STRATIS
+                + [
                     "pool",
                     "add-data",
                     pool_name,
@@ -1210,7 +1210,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         add_device = StratisCliCertify.DISKS[1]
         relative_device = create_relative_device_path(add_device)
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "add-data", pool_name, add_device, relative_device],
+            _STRATIS + ["pool", "add-data", pool_name, add_device, relative_device],
             0,
             True,
             True,
@@ -1223,7 +1223,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._test_permissions(
-            [_STRATIS_CLI, "pool", "add-data", pool_name, StratisCliCertify.DISKS[1]],
+            _STRATIS + ["pool", "add-data", pool_name, StratisCliCertify.DISKS[1]],
             True,
             True,
         )
@@ -1235,7 +1235,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "set-fs-limit", pool_name, "0"], 1, False, True
+            _STRATIS + ["pool", "set-fs-limit", pool_name, "0"], 1, False, True
         )
 
     @skip(_skip_condition(1))
@@ -1245,7 +1245,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._unittest_command(
-            [_STRATIS_CLI, "pool", "overprovision", pool_name, "no"], 0, True, True
+            _STRATIS + ["pool", "overprovision", pool_name, "no"], 0, True, True
         )
 
     @skip(_skip_condition(1))
@@ -1255,7 +1255,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         make_test_filesystem(pool_name)
-        self._unittest_command([_STRATIS_CLI, "filesystem", "list"], 0, True, False)
+        self._unittest_command(_STRATIS + ["filesystem", "list"], 0, True, False)
 
     @skip(_skip_condition(1))
     def test_filesystem_list_not_empty_permissions(self):
@@ -1264,7 +1264,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         make_test_filesystem(pool_name)
-        self._test_permissions([_STRATIS_CLI, "filesystem", "list"], False, False)
+        self._test_permissions(_STRATIS + ["filesystem", "list"], False, False)
 
     @skip(_skip_condition(1))
     def test_filesystem_create_same_name(self):
@@ -1274,7 +1274,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._unittest_command(
-            [_STRATIS_CLI, "filesystem", "create", pool_name, filesystem_name],
+            _STRATIS + ["filesystem", "create", pool_name, filesystem_name],
             1,
             False,
             True,
@@ -1289,8 +1289,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         fs_name_rename = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "rename",
                 pool_name,
@@ -1311,8 +1311,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         fs_name_rename = fs_n()
         self._test_permissions(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "rename",
                 pool_name,
@@ -1331,8 +1331,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "rename",
                 pool_name,
@@ -1353,8 +1353,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         snapshot_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "snapshot",
                 pool_name,
@@ -1375,8 +1375,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         snapshot_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "snapshot",
                 pool_name,
@@ -1388,8 +1388,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             True,
         )
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "schedule-revert",
                 pool_name,
@@ -1400,8 +1400,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             True,
         )
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "cancel-revert",
                 pool_name,
@@ -1421,8 +1421,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         snapshot_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "snapshot",
                 pool_name,
@@ -1434,8 +1434,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             True,
         )
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "schedule-revert",
                 pool_name,
@@ -1455,8 +1455,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         snapshot_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "snapshot",
                 pool_name,
@@ -1468,8 +1468,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             True,
         )
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "schedule-revert",
                 pool_name,
@@ -1489,8 +1489,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         snapshot_name = fs_n()
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "snapshot",
                 pool_name,
@@ -1502,8 +1502,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             True,
         )
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "destroy",
                 pool_name,
@@ -1523,8 +1523,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         filesystem_name = make_test_filesystem(pool_name)
         snapshot_name = fs_n()
         self._test_permissions(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "snapshot",
                 pool_name,
@@ -1543,7 +1543,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._unittest_command(
-            [_STRATIS_CLI, "filesystem", "destroy", pool_name, filesystem_name],
+            _STRATIS + ["filesystem", "destroy", pool_name, filesystem_name],
             0,
             True,
             True,
@@ -1557,7 +1557,7 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._test_permissions(
-            [_STRATIS_CLI, "filesystem", "destroy", pool_name, filesystem_name],
+            _STRATIS + ["filesystem", "destroy", pool_name, filesystem_name],
             True,
             True,
         )
@@ -1593,8 +1593,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         filesystem_name = make_test_filesystem(pool_name)
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "filesystem",
                 "debug",
                 "get-metadata",
@@ -1613,8 +1613,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
         """
         pool_name = make_test_pool(StratisCliCertify.DISKS[0:1])
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "stop",
                 f"--name={pool_name}",
@@ -1624,8 +1624,8 @@ class StratisCliCertify(StratisdSystemdStart, StratisCertify):
             True,
         )
         self._unittest_command(
-            [
-                _STRATIS_CLI,
+            _STRATIS
+            + [
                 "pool",
                 "stop",
                 f"--name={pool_name}",
